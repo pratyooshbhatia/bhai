@@ -23,6 +23,14 @@ export function publicState(env, state) {
   return { language: state.language, timezone: state.timezone, messages: state.messages, reminders: state.reminders, drafts: state.drafts, configured: configured(env), googleEmail: state.google?.email || null, phoneVerified: Boolean(state.phoneVerified) };
 }
 
+function commitReply(state, requestId, result) {
+  if (!state.processed.some((entry) => entry.id === requestId)) {
+    state.messages.push({ role: 'assistant', text: result.reply });
+    state.processed.push({ id: requestId, result });
+  }
+  if (state.activeRequest?.id === requestId) delete state.activeRequest;
+}
+
 async function session(request, store) {
   let token = request.headers.get('cookie')?.split(';').map((part) => part.trim()).find((part) => part.startsWith('bhai_session='))?.slice('bhai_session='.length);
   let cookie;
@@ -53,7 +61,9 @@ export async function processMessage(env, store, id, input) {
     if (state.activeRequest?.expires > Date.now()) throw new UserError('I’m still finishing your last request. Please wait a moment.', 409);
     state.activeRequest = { id: requestId, expires: Date.now() + 180000 };
     if (['hi', 'en', 'hinglish'].includes(input.language)) state.language = input.language;
-    state.messages.push({ role: 'user', text, source: input.source || 'typed' });
+    if (!state.messages.some((message) => message.role === 'user' && message.requestId === requestId)) {
+      state.messages.push({ role: 'user', text, source: input.source || 'typed', requestId });
+    }
   });
   if (replay) return { ...replay.result, state: publicState(env, (await store.get(id)).state) };
   try {
@@ -103,11 +113,7 @@ export async function processMessage(env, store, id, input) {
       reply = await sendDraft(env, store, id, draft.id, draft.version);
     }
     const result = { reply, needsPhone, needsGoogle };
-    await mutate(store, id, (state) => {
-      state.messages.push({ role: 'assistant', text: reply });
-      state.processed.push({ id: requestId, result });
-      if (state.activeRequest?.id === requestId) delete state.activeRequest;
-    });
+    await mutate(store, id, (state) => commitReply(state, requestId, result));
     return { ...result, state: publicState(env, (await store.get(id)).state) };
   } catch (error) {
     await mutate(store, id, (state) => { if (state.activeRequest?.id === requestId) delete state.activeRequest; });
@@ -235,10 +241,16 @@ export default {
         if (request.method !== 'POST') throw new UserError('Calling callbacks use POST.', 405);
         return await handleVoice(request, env, store, ctx);
       }
+      if (request.method !== 'GET') {
+        const origin = request.headers.get('origin');
+        if (origin) {
+          let source;
+          try { source = new URL(origin); } catch { throw new UserError('Please reopen Bhai before sending this request.', 403); }
+          if (source.host !== url.host) throw new UserError('Please reopen Bhai before sending this request.', 403);
+        }
+        if (request.headers.get('sec-fetch-site') === 'cross-site') throw new UserError('Please send this request from Bhai.', 403);
+      }
       if (url.pathname === '/api/call-audio') return await callAudio(request, env, store);
-      const origin = request.headers.get('origin');
-      if (request.method !== 'GET' && origin && ![url.origin, env.PUBLIC_URL].includes(origin)) throw new UserError('Please reopen Bhai before sending this request.', 403);
-      if (request.headers.get('sec-fetch-site') === 'cross-site' && request.method !== 'GET') throw new UserError('Please send this request from Bhai.', 403);
       const identity = await session(request, store);
       cookie = identity.cookie;
       const response = await routeApi(request, env, store, ctx, identity.id);

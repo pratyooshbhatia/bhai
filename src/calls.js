@@ -23,6 +23,7 @@ export async function dispatchDue(env, store) {
     for (const reminder of candidates) {
       let run;
       await mutate(store, id, (state) => {
+        run = undefined;
         const current = state.reminders.find((r) => r.id === reminder.id);
         if (current.status !== 'scheduled' || current.version !== reminder.version) return;
         current.status = 'calling';
@@ -42,17 +43,20 @@ export async function dispatchDue(env, store) {
         await mutate(store, id, (state) => {
           const call = state.calls.find((c) => c.id === run.id);
           call.callSid = result.sid;
-          call.status = result.status;
+          if (call.status === 'dispatching') call.status = result.status;
           const owned = state.reminders.find((r) => r.id === reminder.id);
           if (owned.version === run.reminderVersion && owned.status === 'calling') owned.outcome = 'Call requested. Awaiting provider confirmation.';
         });
       } catch {
         await mutate(store, id, (state) => {
-          state.calls.find((c) => c.id === run.id).status = 'unknown';
-          const owned = state.reminders.find((r) => r.id === reminder.id);
-          if (owned.version === run.reminderVersion && owned.status === 'calling') {
-            owned.status = 'unknown';
-            owned.outcome = 'The provider did not confirm the call. Automatic retry is off to avoid duplicate calls.';
+          const call = state.calls.find((c) => c.id === run.id);
+          if (!call.callSid) {
+            call.status = 'unknown';
+            const owned = state.reminders.find((r) => r.id === reminder.id);
+            if (owned.version === run.reminderVersion && owned.status === 'calling') {
+              owned.status = 'unknown';
+              owned.outcome = 'The provider did not confirm the call. Automatic retry is off to avoid duplicate calls.';
+            }
           }
         });
       }
@@ -123,19 +127,42 @@ export async function handleVoice(request, env, store, ctx) {
     const next = `${env.PUBLIC_URL}${url.pathname}${url.search}`;
     return xml(`<Pause length="2"/><Redirect method="POST">${escapeXml(next)}</Redirect>`);
   }
-  if (route === 'start') await mutate(store, id, (state) => {
-    const call = state.calls.find((c) => c.id === runId);
-    call.callSid = params.get('CallSid');
-    call.status = 'in-progress';
-  });
+  if (route === 'start') {
+    let startAllowed = false;
+    await mutate(store, id, (state) => {
+      startAllowed = false;
+      const call = state.calls.find((c) => c.id === runId);
+      if (call.reminderId) {
+        const reminder = state.reminders.find((r) => r.id === call.reminderId);
+        if (!reminder || reminder.version !== call.reminderVersion || reminder.status !== 'calling') return;
+      }
+      startAllowed = true;
+      call.callSid = params.get('CallSid');
+      if (call.status === 'dispatching') call.status = 'in-progress';
+    });
+    if (!startAllowed && run.reminderId) return xml('<Say>This reminder has changed. Please check Bhai for the current time.</Say><Hangup/>');
+  }
   return playAndListen(env, id, run);
 }
 
 export async function processCallTurn(env, store, job, processMessage) {
   const { id, runId, recordingSid } = job;
+  let claimed = false;
+  await mutate(store, id, (state) => {
+    claimed = false;
+    const run = state.calls.find((c) => c.id === runId);
+    const turn = run?.turns[recordingSid];
+    if (!turn || turn.status === 'done') return;
+    const now = Date.now();
+    if (turn.status === 'processing' && turn.leaseUntil > now) throw new UserError('This call turn is already being processed.', 409);
+    turn.status = 'processing';
+    turn.leaseUntil = now + 180000;
+    claimed = true;
+  });
+  if (!claimed) return;
   const snapshot = await store.get(id);
   const call = snapshot?.state.calls.find((c) => c.id === runId);
-  if (!call || call.turns[recordingSid]?.status === 'done') return;
+  if (!call) return;
   try {
     const response = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${env.TWILIO_ACCOUNT_SID}/Recordings/${recordingSid}.wav`, { headers: { Authorization: `Basic ${btoa(`${env.TWILIO_ACCOUNT_SID}:${env.TWILIO_AUTH_TOKEN}`)}` }, signal: AbortSignal.timeout(12000) });
     if (!response.ok) throw new UserError('The recording is still unavailable. Please say that again.');

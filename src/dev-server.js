@@ -4,6 +4,7 @@ import { resolve, extname } from 'node:path';
 import { Readable } from 'node:stream';
 import worker from './worker.js';
 import { LocalStore } from './local-store.js';
+import { SupabaseStore } from './store.js';
 import { dispatchDue } from './calls.js';
 import { processCallTurn } from './calls.js';
 import { processMessage } from './worker.js';
@@ -25,7 +26,10 @@ const env = {
   },
 };
 const ctx = { waitUntil(promise) { promise.catch(() => console.error('A background task failed. Check account status in the app.')); } };
-env.CALL_TURNS = { async send(job) { ctx.waitUntil(processCallTurn(env, env.STORE, job, processMessage)); } };
+env.CALL_TURNS = { async send(job) {
+  const store = env.STORE || new SupabaseStore(env);
+  ctx.waitUntil(processCallTurn(env, store, job, processMessage));
+} };
 createServer(async (req, res) => {
   try {
     const origin = `http://${req.headers.host || `localhost:${port}`}`;
@@ -41,8 +45,11 @@ createServer(async (req, res) => {
 }).listen(port, '0.0.0.0', () => console.log(`Bhai is running on port ${port}. Local mode uses private per-browser accounts. Provider setup is shown honestly in the app.`));
 let ticking = false;
 setInterval(async () => {
-  if (ticking || !env.STORE) return;
+  if (ticking) return;
   ticking = true;
-  try { await dispatchDue(env, env.STORE); } catch { console.error('Reminder dispatch could not finish.'); }
+  try {
+    const store = env.STORE || new SupabaseStore(env);
+    await dispatchDue(env, store);
+  } catch { console.error('Reminder dispatch could not finish.'); }
   finally { ticking = false; }
 }, 5000).unref();

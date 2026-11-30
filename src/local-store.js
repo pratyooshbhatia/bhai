@@ -4,7 +4,7 @@ import { newAccount, nextDue } from './store.js';
 
 export class LocalStore {
   constructor(path = 'data/bhai.sqlite') {
-    mkdirSync('data', { recursive: true });
+    if (path !== ':memory:') mkdirSync('data', { recursive: true });
     this.db = new DatabaseSync(path);
     this.db.exec('PRAGMA journal_mode=WAL; CREATE TABLE IF NOT EXISTS accounts (id TEXT PRIMARY KEY, version INTEGER NOT NULL DEFAULT 0, state TEXT NOT NULL, phone TEXT UNIQUE, next_due TEXT)');
   }
