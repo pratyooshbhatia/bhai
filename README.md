@@ -29,6 +29,12 @@ npm start   # http://localhost:8787, local SQLite, providers shown as not config
 npm test
 ```
 
+One command with Docker (no secrets needed):
+
+```
+docker build -t bhai . && docker run -p 8787:8787 bhai
+```
+
 ## Configure for live use
 
 See `.env.example`. Deploy with Cloudflare Workers (`npm run deploy`), apply `supabase/schema.sql`, then set the Worker secrets: `OPENAI_API_KEY`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `APP_ENCRYPTION_KEY`, `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM_NUMBER`, `TWILIO_VERIFY_SERVICE_SID`, and optionally `WISPR_API_KEY`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`. Set `PUBLIC_URL` to the deployed HTTPS URL.
