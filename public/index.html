@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="hi">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#f6f4ec">
+    <meta name="description" content="Bhai helps you remember work, by speaking naturally.">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <link rel="manifest" href="/manifest.webmanifest">
+    <link rel="icon" href="/icon-192.png">
+    <link rel="stylesheet" href="/style.css">
+    <title>Bhai · आपका काम, याद से</title>
+    <script type="module" src="/app.js"></script>
+  </head>
+  <body>
+    <div class="app">
+      <header>
+        <a class="brand" href="/" aria-label="Bhai home">bhai<span aria-hidden="true">.</span></a>
+        <div class="header-actions">
+          <label class="sr-only" for="language">Language</label>
+          <select id="language"><option value="hi">हिन्दी</option><option value="en">English</option><option value="hinglish">Hinglish</option></select>
+          <button id="privacy-open" class="icon-button" aria-label="What Bhai can see">?</button>
+        </div>
+      </header>
+      <main>
+        <div id="connection" role="status" class="notice" hidden></div>
+        <section class="welcome" id="welcome">
+          <div class="greeting" id="greeting">आपका काम, याद से।</div>
+          <h1 id="question">आज किस काम के लिए याद दिलाऊँ?</h1>
+          <p id="intro">आराम से बोलिए। मैं सुन रहा हूँ।</p>
+        </section>
+        <section id="conversation" aria-label="Conversation" aria-live="polite"></section>
+        <section id="drafts" aria-label="Messages for your approval"></section>
+        <section id="reminders-section" hidden>
+          <h2 id="reminders-heading">आपके काम</h2>
+          <div id="reminders"></div>
+        </section>
+      </main>
+      <footer>
+        <div id="voice-state" role="status" aria-live="polite">बोलने के लिए दबाइए</div>
+        <button id="mic" class="mic-button" aria-label="Start speaking"><span class="mic-shape" aria-hidden="true"></span></button>
+        <button id="retry-audio" class="secondary" hidden>Retry transcription</button>
+        <form id="composer">
+          <label class="sr-only" for="message">Your message</label>
+          <textarea id="message" rows="1" placeholder="या यहाँ लिखिए…" maxlength="10000" required></textarea>
+          <button id="send" type="submit" aria-label="Send message">↑</button>
+        </form>
+        <div class="footer-actions">
+          <label for="audio-file" class="text-button" id="audio-label">वॉइस नोट जोड़ें</label>
+          <input id="audio-file" type="file" accept="audio/*" hidden>
+          <button id="install" class="text-button" hidden>Install Bhai</button>
+        </div>
+      </footer>
+    </div>
+    <dialog id="privacy">
+      <form method="dialog"><button class="close" aria-label="Close">×</button></form>
+      <h2>Bhai क्या देख सकता है?</h2>
+      <p>Bhai sees what you say here, calls you have with Bhai, content you explicitly share, and Google data you authorize.</p>
+      <p>Your other WhatsApp chats and ordinary phone-call history are private. This PWA has no access to them.</p>
+      <p>Voice is sent to Wispr Flow for transcription. Your microphone turns off when recording ends. Sending an email requires approval of the exact sender, recipient and message.</p>
+      <div id="account-status"></div>
+      <button id="connect-google" class="secondary">Connect Google when needed</button>
+      <button id="logout" class="text-button">Sign out on this device</button>
+    </dialog>
+    <dialog id="phone-dialog">
+      <h2 id="phone-heading">किस नंबर पर कॉल करूँ?</h2>
+      <p>A reminder call needs your reachable number. We’ll verify it before linking incoming calls to your account.</p>
+      <form id="phone-form">
+        <label for="phone-number">Phone number</label>
+        <input id="phone-number" type="tel" autocomplete="tel" placeholder="+91…" required>
+        <label class="consent"><input id="phone-consent" type="checkbox" required> I agree to receive the reminder calls I request.</label>
+        <button class="secondary" type="submit">Continue</button>
+        <button class="text-button" id="phone-back" type="button">Go back</button>
+      </form>
+    </dialog>
+  </body>
+</html>

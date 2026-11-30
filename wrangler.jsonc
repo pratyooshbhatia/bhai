@@ -1,0 +1,18 @@
+{
+  "name": "bhai",
+  "main": "src/worker.js",
+  "compatibility_date": "2025-09-01",
+  "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": ["/api/*"] },
+  "triggers": { "crons": ["* * * * *"] },
+  "queues": {
+    "producers": [{ "binding": "CALL_TURNS", "queue": "bhai-call-turns" }],
+    "consumers": [{ "queue": "bhai-call-turns", "max_batch_size": 1, "max_retries": 3 }]
+  },
+  "vars": {
+    "STT_PROVIDER": "wispr",
+    "OPENAI_MODEL": "gpt-6.1-terra",
+    "OPENAI_TRANSCRIBE_MODEL": "gpt-transcribe",
+    "OPENAI_TTS_MODEL": "gpt-4o-mini-tts-2025-12-15"
+  },
+  "observability": { "enabled": false }
+}
