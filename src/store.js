@@ -28,8 +28,8 @@ export class SupabaseStore {
       headers: { apikey: this.key, Authorization: `Bearer ${this.key}`, 'Content-Type': 'application/json', ...options.headers },
     });
     if (!response.ok) throw new Error('Account storage is unavailable. Nothing was confirmed.');
-    if (response.status === 204) return null;
-    return response.json();
+    const text = await response.text();
+    return text ? JSON.parse(text) : null;
   }
   async get(id) { return (await this.request(`bhai_accounts?id=eq.${encodeURIComponent(id)}&select=version,state`))[0] || null; }
   async create(id) {
